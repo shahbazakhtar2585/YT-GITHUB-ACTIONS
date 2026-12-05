@@ -19,7 +19,7 @@ on:
 
 env:
     APPLICATION_NAME: cwvj-flask-app
-    DOCKER_USERNAME: cloudwithvarjosh
+    DOCKER_USERNAME: awybio
     
 jobs:
     flask-build-test-publish-job:
