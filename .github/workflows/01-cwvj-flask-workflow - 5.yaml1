@@ -1,0 +1,82 @@
+name: 01 - CWVJ Flask Build Test Publish Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - featuer/*
+    paths:
+      - app/**
+      - .github/workflows/**
+
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - ready_for_review   
+      
+env:
+  APPLICATION_NAME: cwvj-flask-app-4
+  DOCKER_USERNAME: awybio
+  
+jobs:
+  flask-build-test-publish-job:
+    runs-on: ubuntu-latest
+
+    if: ${{ (github.event_name == 'push' && startsWith(github.ref_name, 'main') || (github.event_name == 'pull_request' && github.base_ref == 'mian' && !contains(github.event.pull_request.title, 'WIP')))}} 
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6 
+
+      - name: Generate Dynamic Image Tag
+        run: |
+          echo "IMAGE_TAG=v${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}" >> $GITHUB_ENV   
+
+      - name: Display Build Information
+        run: |
+          echo "Application: $APPLICATION_NAME"
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Actor: $Actor"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Image Tag: $IMAGE_TAG"   
+          
+      - name: Login to DockerHub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ env.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}  
+          
+      - name: Build Docker Imag
+        uses: docker/build-push-action@v7
+        with:
+          context: ./app
+          push: false
+          tags: ${{ env.DOCKER_USERNAME }}/${{ env.APPLICATION_NAME }}:${{ env.IMAGE_TAG }}  
+          
+      - name: Run Container
+        run: |
+          docker run -d -p 5000:5000 --name flask-container $DOCKER_USER_NAME/$APPLICATION_NAME:$IMAGE_TAG
+          
+      - name: Smoke test Application
+        run: |
+          sleep 5
+          curl --fail http://localhost:5000
+          curl --fail http://localhost:5000/health   
+          
+      - name: Push Docker Image To DockerHub
+        if: ${{ success() }}
+        run: |
+          docker push $DOCKER_USERNAME/$APPLICATION_NAME:$IMAGE_TAG
+          
+      - name: Collect Container Logs
+        if: ${{ failure() }}
+        run: |
+          docker logs flask-container
+
+      - name: Cleanup Conatainer
+        if: ${{ always() }} 
+        run: |
+          docker rm -rf flask-container || true    
