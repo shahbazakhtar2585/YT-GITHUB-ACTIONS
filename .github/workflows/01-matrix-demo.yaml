@@ -1,58 +1,44 @@
-name: 01 - Caching Demo
+name: 01 - Matrix Stategy Demo
 
 on:
   workflow_dispatch
 
 jobs:
-  build-job:
-    runs-on: ubuntu-latest
-    
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v5
-
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-
-      - name: Restore Pip Cache
-        id: pip-cache
-        uses: actions/cache@v5
-        with: 
-          path: ~/.cache/pip
-          key: pip-cache-${{ runner.os }}-${{ hashFiles('app/requirements.txt') }}    
-
-      - name: install Dependencies
-        run: |
-          pip install -r app/requirements.txt
-
   test-job:
     runs-on: ubuntu-latest
+    
+    strategy:
+      matrix: 
+        python-version:
+          - "3.11"
+          - "3.22"
+          - "3.13"
 
-    needs:
-      - build-job  
-      
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v5  
+    steps: 
+      - name: Checkout Code
+        uses: action/checkout@v4
+        
+      - name: Setup python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}  
 
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-          
-      - name: Restore Pip Cache
-        id: pip-cache
-        uses: actions/cache@v5
-        with:
-          path: ~/.cache/pip
-          key: pip-cache-${{ runner.os }}-${{ hashFiles('app/requirements.txt') }}
-          
-      - name: Display Cache Status
+      - name: Install Dependencies 
         run: |
-          echo "Cache Hit: ${{ steps.pip-cache.outputs.cache-hit }}"
+          pip install -r requirment.txt
           
-      - name: Install Dependencies
+      - name: Execute Application
         run: |
-          pip install -r app/requirements.txt    
+          python app.py &
+          APP_PID=$!
+          
+          sleep 5
+
+          curl --fail http://127.0.0.1:5000/health
+          echo "Application executed succesfully"
+
+          echo "Matrix Python Version : ${{ matrix.python-version }}"
+          python --version
+
+          kill $APP_PID
+    
