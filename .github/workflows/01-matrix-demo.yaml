@@ -1,7 +1,7 @@
 name: 01 - Matrix Stategy Demo
 
 on:
-  workflow_dispatch
+  push
 
 jobs:
   test-job:
